@@ -28,6 +28,16 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
     
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <script>
+        // Public Supabase values only. Set these at deployment time.
+        window.BACKDROP_CONFIG = window.BACKDROP_CONFIG || {
+            supabaseUrl: "",
+            supabaseAnonKey: "",
+            paystackPublicKey: ""
+        };
+    </script>
     <script>
         tailwind.config = {
             theme: {
@@ -809,11 +819,11 @@
             <form onsubmit="handleLoginSubmit(event)" class="space-y-3.5 text-xs">
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Email Address</label>
-                    <input type="email" required placeholder="user@domain.com" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    <input type="email" id="login-email" required placeholder="user@domain.com" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Password</label>
-                    <input type="password" required placeholder="••••••••" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
                 </div>
                 <button type="submit" class="w-full py-3 bg-gradient-to-r from-brand-600 to-pink-600 text-white font-bold text-xs rounded-xl shadow-md">
                     Log In to Dashboard
@@ -874,6 +884,130 @@
 
     <!-- JAVASCRIPT LOGIC -->
     <script>
+        const backdropConfig = window.BACKDROP_CONFIG || {};
+        let backdropClient = null;
+        let currentUser = null;
+        let currentProfile = null;
+
+        if (backdropConfig.supabaseUrl && backdropConfig.supabaseAnonKey && window.supabase) {
+            backdropClient = window.supabase.createClient(
+                backdropConfig.supabaseUrl,
+                backdropConfig.supabaseAnonKey
+            );
+        }
+
+        async function syncAuth() {
+            if (!backdropClient) return;
+            const { data: { user } } = await backdropClient.auth.getUser();
+            currentUser = user;
+            if (user) {
+                const { data } = await backdropClient
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', user.id)
+                    .maybeSingle();
+                currentProfile = data;
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        async function loadLiveInventory() {
+            if (!backdropClient) return;
+            const { data, error } = await backdropClient
+                .from('listings')
+                .select('*, profiles:owner_id!inner(platform,handle,followers_or_views,qualified)')
+                .eq('status', 'open')
+                .eq('profiles.qualified', true)
+                .order('created_at', { ascending: false });
+
+            if (error || !data?.length) return;
+
+            const grid = document.getElementById('marketplace-grid');
+            grid.innerHTML = data.map((listing) => {
+                const channelClass = listing.channel === 'ig_fb' ? 'social' : listing.channel === 'web_blog' ? 'web' : listing.channel;
+                const reach = Number(listing.reach || 0).toLocaleString();
+                const reserve = Number(listing.reserve_price_ksh || 0).toLocaleString();
+                return `
+                    <div class="m-card ${escapeHtml(channelClass)} bg-white rounded-2xl border border-rose-100 p-5 shadow-sm hover:border-brand-500 hover:shadow-md transition flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="bg-rose-100 text-brand-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full font-mono">${escapeHtml(listing.channel)}</span>
+                                <span class="text-[11px] font-mono text-slate-400">${escapeHtml(listing.region || 'Global')}</span>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-lg">${escapeHtml(listing.title)}</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(listing.niche || 'Unspecified niche')}</p>
+                            <div class="my-4 p-3 bg-rose-50/50 rounded-xl border border-rose-100 space-y-1.5 text-xs">
+                                <div class="flex justify-between"><span class="text-slate-500">Verified Reach:</span><strong class="text-slate-800">${reach}</strong></div>
+                                <div class="flex justify-between"><span class="text-slate-500">Owner:</span><strong class="text-slate-800">${escapeHtml(listing.profiles?.handle || 'Qualified owner')}</strong></div>
+                            </div>
+                        </div>
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                            <div>
+                                <span class="block text-[10px] text-slate-400 font-mono uppercase">Reserve Price</span>
+                                <span class="text-lg font-extrabold text-brand-600 font-mono">KSh ${reserve}</span>
+                            </div>
+                            <button onclick="openLiveBidModal('${escapeHtml(listing.id)}', '${escapeHtml(listing.title)}', ${Number(listing.reserve_price_ksh)})" class="px-4 py-2 bg-gradient-to-r from-brand-600 to-pink-600 text-white text-xs font-bold rounded-xl shadow-xs">Place Bid</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function openLiveBidModal(id, title, reservePrice) {
+            openBidModal(id, title, reservePrice);
+        }
+
+        async function acceptBidAndStartCheckout(bidId) {
+            if (!backdropClient) {
+                showToast('Configure Supabase to accept bids.', 'error');
+                return;
+            }
+            const { data: escrowId, error } = await backdropClient.rpc('accept_bid', { p_bid_id: bidId });
+            if (error) {
+                showToast(error.message, 'error');
+                return;
+            }
+
+            const { data: escrow } = await backdropClient
+                .from('escrows')
+                .select('*')
+                .eq('id', escrowId)
+                .single();
+
+            if (!escrow) return;
+            const ref = `BP-${escrow.id}-${Date.now()}`;
+            await backdropClient
+                .from('escrows')
+                .update({ paystack_ref: ref })
+                .eq('id', escrow.id);
+
+            if (!backdropConfig.paystackPublicKey || !window.PaystackPop) {
+                showToast(`Escrow created. Paystack checkout pending: ${ref}`, 'success');
+                return;
+            }
+
+            const email = currentUser?.email || '';
+            window.PaystackPop.setup({
+                key: backdropConfig.paystackPublicKey,
+                email,
+                amount: Number(escrow.amount_ksh) * 100,
+                currency: 'KES',
+                ref,
+                callback: () => backdropClient
+                    .from('escrows')
+                    .update({ state: 'locked' })
+                    .eq('id', escrow.id),
+                onClose: () => showToast('Checkout cancelled; escrow remains awaiting deposit.', 'info')
+            }).openIframe();
+        }
+
         // --- 1. Mobile Menu Toggle ---
         function toggleMobileMenu() {
             const menu = document.getElementById('mobile-menu');
@@ -964,10 +1098,36 @@
             const id = document.getElementById('modal-backdrop-id').value;
             const bidder = document.getElementById('bidder-name').value;
             const amount = parseInt(document.getElementById('bid-amount-input').value, 10);
+            const brief = `Corporate bid submitted by ${bidder}`;
+
+            if (backdropClient) {
+                if (!currentUser) {
+                    showToast('Log in before placing a live bid.', 'error');
+                    openLoginModal();
+                    return;
+                }
+                backdropClient
+                    .from('bids')
+                    .insert({
+                        listing_id: id,
+                        advertiser_id: currentUser.id,
+                        amount_ksh: amount,
+                        brief_text: brief,
+                        status: 'pending'
+                    })
+                    .then(({ error }) => {
+                        if (error) {
+                            showToast(error.message, 'error');
+                            return;
+                        }
+                        closeBidModal();
+                        showToast(`🎉 Bid of KSh ${amount.toLocaleString()} placed for ${bidder}!`, 'success');
+                    });
+                return;
+            }
 
             const display = document.getElementById(`card-bid-${id}`);
             if (display) display.innerText = `KSh ${amount.toLocaleString()}`;
-
             closeBidModal();
             showToast(`🎉 Bid of KSh ${amount.toLocaleString()} placed for ${bidder}!`, 'success');
         }
@@ -975,6 +1135,14 @@
         function handleAdvertiserSubmit(e) {
             e.preventDefault();
             const company = document.getElementById('adv-company').value;
+            if (backdropClient && currentUser) {
+                backdropClient
+                    .from('profiles')
+                    .upsert({ id: currentUser.id, role: 'corporate', handle: company })
+                    .then(({ error }) => {
+                        if (error) showToast(error.message, 'error');
+                    });
+            }
             closeAdvertiserModal();
             showToast(`🚀 Brief received for ${company}! A backdrop agent will reach out in < 2 hrs.`, 'success');
         }
@@ -983,9 +1151,59 @@
             e.preventDefault();
             const count = parseInt(document.getElementById('cr-count').value, 10);
             const name = document.getElementById('cr-name').value;
+            const platform = document.getElementById('cr-platform').value;
+            const region = document.getElementById('cr-country').value;
+            const niche = document.getElementById('cr-niche').value;
+            const link = document.getElementById('cr-link').value;
 
             if (count < 5000) {
                 showToast(`Qualification Warning: Followers/views must be at least 5,000.`, 'error');
+                return;
+            }
+
+            if (backdropClient) {
+                if (!currentUser) {
+                    showToast('Log in before submitting inventory.', 'error');
+                    openLoginModal();
+                    return;
+                }
+
+                const channelMap = {
+                    'Physical Event Backdrop': 'backdrop',
+                    'YouTube Channel': 'youtube',
+                    'TikTok Account': 'tiktok',
+                    'Instagram / Facebook Page': 'ig_fb',
+                    'Website / Blog Site': 'web_blog'
+                };
+
+                Promise.all([
+                    backdropClient.from('profiles').upsert({
+                        id: currentUser.id,
+                        role: platform === 'Physical Event Backdrop' ? 'host' : 'creator',
+                        platform,
+                        handle: link || name,
+                        followers_or_views: count,
+                        region
+                    }),
+                    backdropClient.from('listings').insert({
+                        owner_id: currentUser.id,
+                        channel: channelMap[platform],
+                        title: name,
+                        niche,
+                        region,
+                        reach: count,
+                        reserve_price_ksh: Math.max(25000, Math.round(count * 0.15)),
+                        status: 'open'
+                    })
+                ]).then(([profileResult, listingResult]) => {
+                    if (profileResult.error || listingResult.error) {
+                        showToast(profileResult.error?.message || listingResult.error?.message, 'error');
+                        return;
+                    }
+                    closeCreatorModal();
+                    showToast(`Application submitted for ${name}! Verification pending.`, 'success');
+                    loadLiveInventory();
+                });
                 return;
             }
 
@@ -993,8 +1211,23 @@
             showToast(`Application submitted for ${name}! Verification pending.`, 'success');
         }
 
-        function handleLoginSubmit(e) {
+        async function handleLoginSubmit(e) {
             e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            if (backdropClient) {
+                let result = await backdropClient.auth.signInWithPassword({ email, password });
+                if (result.error?.message?.toLowerCase().includes('invalid login')) {
+                    result = await backdropClient.auth.signUp({ email, password });
+                }
+                if (result.error) {
+                    showToast(result.error.message, 'error');
+                    return;
+                }
+                await syncAuth();
+            }
+
             closeLoginModal();
             showToast(`Successfully logged in to backdrop.online portal.`, 'success');
         }
@@ -1055,6 +1288,8 @@
                 setTimeout(() => toast.remove(), 300);
             }, 3200);
         }
+
+        syncAuth().then(loadLiveInventory);
     </script>
 </body>
 </html>
