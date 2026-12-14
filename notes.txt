@@ -1,0 +1,9 @@
+let the landing page start with prioritising the influencer / 
+we need a page for bids - showing live bids , add some dummy ads to the tables in our ,of done ads with date and money paid and to who
+ads can be ranked like short video/ back drop space/ and like long video can be more priceys compare  a mentions, long mentions and placements , and image can be cheaper
+a page for influences with toogles of field
+a pages standising this terms of ads and or whethers, the content genrated is by seller or the influencver / advertise/ platform/
+a page with advertisers with toogles of the type where for tiktok fb x yt, whether for pyscical event,
+user profile page with edit (for both advert/event company, and or indviduals vs ) i.e should be two main ui the seller of advert and the one being paid to do the
+ads  (pick the best words)
+user can edit the page, 
