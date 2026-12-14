@@ -39,7 +39,7 @@ server.registerTool(
     title: "Search qualified inventory",
     description: "Search open listings and qualified creator or host profiles.",
     inputSchema: {
-      channel: z.enum(["backdrop", "youtube", "tiktok", "ig_fb", "web_blog"]).optional(),
+      channel: z.enum(["backdrop", "youtube", "tiktok", "ig_fb", "x", "web_blog"]).optional(),
       niche: z.string().optional(),
       region: z.string().optional(),
       min_reach: z.number().int().nonnegative().optional(),
@@ -158,7 +158,7 @@ server.registerTool(
       contact_name: z.string().trim().min(1),
       contact_email: z.string().email(),
       organization: z.string().trim().min(1),
-      channel: z.enum(["backdrop", "youtube", "tiktok", "ig_fb", "web_blog"]),
+      channel: z.enum(["backdrop", "youtube", "tiktok", "ig_fb", "x", "web_blog"]),
       reach_metric: z.enum(["followers", "monthly_views", "footfall", "monthly_page_views"]),
       title: z.string().trim().min(1),
       niche: z.string().trim().min(1),
@@ -166,6 +166,11 @@ server.registerTool(
       reach: z.number().int().positive(),
       destination_url: z.string().url().optional(),
       reserve_price_ksh: z.number().int().positive(),
+      offerings: z.array(z.object({
+        format: z.enum(["image", "short_mention", "product_placement", "short_video", "backdrop_placement", "long_mention", "long_video", "event_sponsorship"]),
+        starting_price_ksh: z.number().int().positive(),
+        content_responsibility: z.enum(["creator", "advertiser", "platform", "shared"]),
+      })).max(8).optional(),
     },
   },
   async (input) => {
@@ -176,6 +181,7 @@ server.registerTool(
       youtube: ["followers", "monthly_views"],
       tiktok: ["followers", "monthly_views"],
       ig_fb: ["followers", "monthly_views"],
+      x: ["followers", "monthly_views"],
     };
     if (!validMetrics[input.channel].includes(input.reach_metric)) {
       throw new Error(`The selected reach metric is not valid for ${input.channel}`);
@@ -198,7 +204,7 @@ server.registerTool(
       throw new Error("Inventory listings require the creator or host role");
     }
 
-    const { user_access_token: _token, contact_name, contact_email, ...listingInput } = input;
+    const { user_access_token: _token, contact_name, contact_email, offerings, ...listingInput } = input;
     const { error: profileError } = await supabase.from("profiles").update({
       platform: input.channel,
       reach_metric: input.reach_metric,
@@ -234,6 +240,13 @@ server.registerTool(
       .single();
 
     if (error) throw error;
+
+    if (offerings?.length) {
+      const { error: offeringError } = await supabase.from("listing_offerings").insert(
+        offerings.map((offering) => ({ ...offering, listing_id: data.id }))
+      );
+      if (offeringError) throw offeringError;
+    }
 
     return {
       content: [{ type: "text", text: JSON.stringify(data, null, 2) }],

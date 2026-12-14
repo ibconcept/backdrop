@@ -1,60 +1,63 @@
 # backdrop.online
 
-Backdrop is an omnichannel advertising bidding marketplace for physical event
-backdrops, social creators, and web publishers.
+Backdrop is a creator-first advertising marketplace for brands, creators,
+publishers, event organizers and media companies.
+
+## Product
+
+- React + Vite single-page application with creator-first landing, marketplace,
+  creator discovery, advertiser channel filters, ad standards, and editable
+  role-specific workspaces.
+- The marketplace distinguishes live inventory and bids from completed ads.
+  Five seeded demo receipts are explicitly marked as samples.
+- Ad formats include images, mentions, product placements, short and long
+  video, event backdrops and sponsorships, with transparent relative pricing.
+- Campaign and listing forms capture who supplies or creates the content.
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` for live
+authentication and data. Vite also accepts the existing Vercel variables
+`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for compatibility.
+Only the public anon/publishable key belongs in browser settings; never expose a
+service-role key, database password, JWT secret or secret API key.
 
 ## Supabase setup
 
-1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the Supabase SQL editor.
-3. Copy `.env.example` values into your local MCP environment.
-4. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in
-   Vercel. The build generates `dist/config.js` and `dist/index.html`; the
-   anon/publishable key is intended for browser use and protected by Supabase
-   RLS.
+1. Apply `supabase/schema.sql` to the project. It includes role-based RLS,
+   listing formats, completed-ad records and clearly labeled sample receipts.
+2. Enable Google and Facebook under Supabase Auth providers and allowlist the
+   app URL as an OAuth redirect.
+3. Configure a Supabase custom OAuth integration for TikTok before using its
+   sign-in button; it is not natively supported by the browser client.
 
-The page uses live Supabase reads and writes when the browser configuration is
-present and keeps static inventory available as a fallback. The shared
-participation form starts with common contact details, then branches into
-campaign questions for advertisers or qualification/listing questions for
-advertising-space providers. Submissions require a signed-in Supabase account.
+Email/password accounts select a display name and one of three roles:
+advertiser, creator/publisher, or event/media inventory provider. RLS restricts
+campaign creation and bidding to advertiser profiles, and inventory management
+to provider profiles.
+
+## Deploy
+
+Vercel uses `npm run build` and the `dist` output directory via `vercel.json`.
+Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in
+Vercel (or the equivalent `VITE_*` variables). GitHub Actions builds on pushes
+and pull requests to `master`.
 
 ## MCP server
 
 ```bash
-npm install
-SUPABASE_URL=https://hwgzcujhsuqbawemmyig.supabase.co \
+SUPABASE_URL=https://your-project.supabase.co \
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key \
 npm run mcp
 ```
 
-Vercel builds the static site with `npm run build`. The build reads
-`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or
-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) and writes public browser configuration
-to `dist/config.js`. Never put a database password, JWT secret, service-role
-key, or secret API key in a `NEXT_PUBLIC_*` variable.
-
-Email/password signup stores the selected role and display name. Google and
-Facebook OAuth must be enabled in Supabase Auth and their callback URLs added
-to the Supabase redirect allowlist. TikTok sign-in is not enabled by the
-Supabase browser client; it needs a separate TikTok OAuth identity-provider
-integration before the UI can safely offer it.
-
-The GitHub Actions CI workflow builds on pushes and pull requests to `master`.
-Vercel deploys automatically on push only if the GitHub repository is linked
-to the Vercel project and production deployments are enabled.
-
-The server uses the same Supabase tables as the web form and exposes:
-
-- `search_inventory_and_creators`
-- `create_ad_brief_or_bid`
-- `create_campaign_brief`
-- `create_inventory_listing`
-- `get_escrow_status`
-
-`create_campaign_brief` saves advertiser submissions to `campaign_briefs`, and
-`create_inventory_listing` creates/updates the provider profile and listing.
-Mutating and escrow tools require the signed-in user's Supabase access token and
-the matching account ID; role and ownership are checked before service-role
-database operations. The MCP server uses stdio transport for MCP clients; it is
-not an HTTP endpoint for browser forms.
+The stdio MCP server exposes inventory search, campaign briefs, inventory
+listings, bids and escrow status. Mutating and escrow tools require a valid
+Supabase access token, verify the account ID and role, and keep the service-role
+key server-side. It is not a browser HTTP endpoint.

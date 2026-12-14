@@ -35,6 +35,9 @@ create table if not exists public.profiles (
   followers_or_views bigint not null default 0 check (followers_or_views >= 0),
   region text,
   organization text,
+  primary_field text,
+  bio text,
+  website_url text,
   qualified boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -43,7 +46,7 @@ create table if not exists public.profiles (
 create table if not exists public.listings (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete cascade,
-  channel listing_channel not null,
+  channel text not null check (channel in ('backdrop', 'youtube', 'tiktok', 'ig_fb', 'x', 'web_blog')),
   title text not null,
   niche text,
   region text,
@@ -58,8 +61,48 @@ create table if not exists public.listings (
 alter table public.profiles add column if not exists organization text;
 alter table public.profiles add column if not exists display_name text;
 alter table public.profiles add column if not exists reach_metric text;
+alter table public.profiles add column if not exists primary_field text;
+alter table public.profiles add column if not exists bio text;
+alter table public.profiles add column if not exists website_url text;
+alter table public.listings alter column channel type text using channel::text;
 alter table public.listings add column if not exists destination_url text;
 alter table public.listings add column if not exists reach_metric text;
+alter table public.listings drop constraint if exists listings_channel_check;
+alter table public.listings add constraint listings_channel_check
+  check (channel in ('backdrop', 'youtube', 'tiktok', 'ig_fb', 'x', 'web_blog'));
+
+create table if not exists public.listing_offerings (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references public.listings(id) on delete cascade,
+  format text not null check (format in ('image', 'short_mention', 'product_placement', 'short_video', 'backdrop_placement', 'long_mention', 'long_video', 'event_sponsorship')),
+  starting_price_ksh bigint not null check (starting_price_ksh > 0),
+  content_responsibility text not null default 'creator' check (content_responsibility in ('creator', 'advertiser', 'platform', 'shared')),
+  created_at timestamptz not null default now(),
+  unique (listing_id, format)
+);
+
+create table if not exists public.demo_completed_ads (
+  id text primary key,
+  advertiser_name text not null,
+  provider_name text not null,
+  channel text not null,
+  ad_format text not null,
+  amount_paid bigint not null check (amount_paid > 0),
+  currency text not null default 'KES',
+  paid_at date not null,
+  completed_at date not null,
+  is_demo boolean not null default true check (is_demo)
+);
+
+insert into public.demo_completed_ads
+  (id, advertiser_name, provider_name, channel, ad_format, amount_paid, paid_at, completed_at)
+values
+  ('sample-1', 'Kioo Coffee', 'Nairobi Food Stories', 'tiktok', 'short_video', 32000, '2026-10-12', '2026-10-19'),
+  ('sample-2', 'Mwangaza Mobile', 'Amina Wanjiku', 'youtube', 'long_mention', 84000, '2026-09-04', '2026-09-15'),
+  ('sample-3', 'Jirani Bank', 'Kisumu Live Events', 'backdrop', 'backdrop_placement', 125000, '2026-08-21', '2026-08-30'),
+  ('sample-4', 'Soko Health', 'Tayo Moves', 'ig_fb', 'image', 14000, '2026-07-10', '2026-07-12'),
+  ('sample-5', 'LaunchPad Africa', 'Build Africa Weekly', 'web_blog', 'product_placement', 47000, '2026-06-02', '2026-06-16')
+on conflict (id) do nothing;
 
 create table if not exists public.campaign_briefs (
   id uuid primary key default gen_random_uuid(),
@@ -67,7 +110,10 @@ create table if not exists public.campaign_briefs (
   company_name text not null,
   contact_name text not null,
   contact_email text not null,
-  target_channel text not null check (target_channel in ('backdrop', 'youtube', 'tiktok', 'ig_fb', 'web_blog', 'omnichannel')),
+  target_channel text not null,
+  target_channels text[] not null default '{}',
+  ad_format text not null default 'short_video',
+  content_responsibility text not null default 'creator',
   region text not null,
   budget_range text not null,
   niche text not null,
@@ -75,6 +121,19 @@ create table if not exists public.campaign_briefs (
   status text not null default 'pending' check (status in ('pending', 'reviewed', 'closed')),
   created_at timestamptz not null default now()
 );
+
+alter table public.campaign_briefs add column if not exists target_channels text[] not null default '{}';
+alter table public.campaign_briefs add column if not exists ad_format text not null default 'short_video';
+alter table public.campaign_briefs add column if not exists content_responsibility text not null default 'creator';
+alter table public.campaign_briefs drop constraint if exists campaign_briefs_target_channel_check;
+alter table public.campaign_briefs add constraint campaign_briefs_target_channel_check
+  check (target_channel in ('backdrop', 'youtube', 'tiktok', 'ig_fb', 'x', 'web_blog', 'omnichannel'));
+alter table public.campaign_briefs drop constraint if exists campaign_briefs_format_check;
+alter table public.campaign_briefs add constraint campaign_briefs_format_check
+  check (ad_format in ('image', 'short_mention', 'product_placement', 'short_video', 'backdrop_placement', 'long_mention', 'long_video', 'event_sponsorship'));
+alter table public.campaign_briefs drop constraint if exists campaign_briefs_content_responsibility_check;
+alter table public.campaign_briefs add constraint campaign_briefs_content_responsibility_check
+  check (content_responsibility in ('creator', 'advertiser', 'platform', 'shared'));
 
 create table if not exists public.provider_contacts (
   owner_id uuid primary key references public.profiles(id) on delete cascade,
@@ -91,6 +150,25 @@ create table if not exists public.bids (
   amount_ksh bigint not null check (amount_ksh > 0),
   brief_text text not null,
   status bid_status not null default 'pending',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.completed_ads (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid references public.listings(id) on delete set null,
+  bid_id uuid references public.bids(id) on delete set null,
+  advertiser_id uuid not null references public.profiles(id) on delete restrict,
+  provider_id uuid not null references public.profiles(id) on delete restrict,
+  advertiser_name text not null,
+  provider_name text not null,
+  channel text not null,
+  ad_format text not null,
+  amount_paid bigint not null check (amount_paid > 0),
+  currency text not null default 'KES',
+  paid_at timestamptz not null,
+  completed_at timestamptz not null,
+  status text not null default 'completed' check (status in ('pending', 'in_progress', 'completed')),
+  is_public boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -125,6 +203,20 @@ drop trigger if exists set_escrows_updated_at on public.escrows;
 create trigger set_escrows_updated_at before update on public.escrows
 for each row execute function public.set_updated_at();
 
+create or replace function public.prevent_profile_role_change()
+returns trigger language plpgsql as $$
+begin
+  if auth.uid() = old.id and new.role is distinct from old.role then
+    raise exception 'Profile roles cannot be changed by account holders';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists prevent_profile_role_change on public.profiles;
+create trigger prevent_profile_role_change before update on public.profiles
+for each row execute function public.prevent_profile_role_change();
+
 create or replace function public.sync_profile_qualification()
 returns trigger language plpgsql as $$
 begin
@@ -146,6 +238,9 @@ alter table public.profiles enable row level security;
 alter table public.listings enable row level security;
 alter table public.campaign_briefs enable row level security;
 alter table public.provider_contacts enable row level security;
+alter table public.listing_offerings enable row level security;
+alter table public.completed_ads enable row level security;
+alter table public.demo_completed_ads enable row level security;
 alter table public.bids enable row level security;
 alter table public.escrows enable row level security;
 
@@ -165,13 +260,40 @@ drop policy if exists "Open listings are public" on public.listings;
 create policy "Open listings are public" on public.listings
 for select using (status = 'open' or auth.uid() = owner_id);
 
+drop policy if exists "Public and owner listing offerings" on public.listing_offerings;
+create policy "Public and owner listing offerings" on public.listing_offerings
+for select using (
+  exists (
+    select 1 from public.listings l
+    where l.id = listing_id and (l.status = 'open' or l.owner_id = auth.uid())
+  )
+);
+drop policy if exists "Owners manage listing offerings" on public.listing_offerings;
+create policy "Owners manage listing offerings" on public.listing_offerings
+for all using (
+  exists (select 1 from public.listings l where l.id = listing_id and l.owner_id = auth.uid())
+) with check (
+  exists (select 1 from public.listings l where l.id = listing_id and l.owner_id = auth.uid())
+);
+
+drop policy if exists "Public completed ads and participants can read" on public.completed_ads;
+create policy "Public completed ads and participants can read" on public.completed_ads
+for select using (
+  (status = 'completed' and is_public)
+  or auth.uid() = advertiser_id
+  or auth.uid() = provider_id
+);
+drop policy if exists "Demo completed ads are public" on public.demo_completed_ads;
+create policy "Demo completed ads are public" on public.demo_completed_ads
+for select using (true);
+
 drop policy if exists "Owners can create listings" on public.listings;
 create policy "Qualified providers can create listings" on public.listings
 for insert with check (
   auth.uid() = owner_id
   and exists (
     select 1 from public.profiles p
-    where p.id = auth.uid() and p.role in ('creator', 'host')
+    where p.id = auth.uid() and p.role in ('creator', 'host') and p.qualified
   )
 );
 
@@ -292,6 +414,10 @@ as $$
 declare
   v_role profile_role;
 begin
+  if coalesce(new.raw_app_meta_data->>'provider', 'email') <> 'email' then
+    return new;
+  end if;
+
   v_role := case
     when new.raw_user_meta_data->>'role' in ('creator', 'host')
       then (new.raw_user_meta_data->>'role')::profile_role
