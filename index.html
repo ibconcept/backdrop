@@ -30,6 +30,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="https://js.paystack.co/v1/inline.js"></script>
+    <script src="/config.js"></script>
     <script>
         // Public Supabase values only. Set these at deployment time.
         window.BACKDROP_CONFIG = window.BACKDROP_CONFIG || {
@@ -93,6 +94,9 @@
             <div class="hidden md:flex items-center space-x-3">
                 <button onclick="openLoginModal()" class="px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-brand-600 transition">
                     Log In
+                </button>
+                <button id="header-dashboard-action" onclick="openAccountDashboard()" class="hidden px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-brand-600 transition">
+                    My account
                 </button>
                 <button onclick="openCreatorModal()" class="px-4 py-2 text-xs font-bold text-brand-700 bg-rose-100 hover:bg-rose-200 rounded-xl transition">
                     Join as Creator
@@ -183,7 +187,7 @@
                         <span class="text-pink-400 font-mono text-xs font-bold uppercase tracking-widest">Fast Qualification Tool</span>
                         <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">Are You Qualified to List on backdrop.online?</h2>
                         <p class="text-xs sm:text-sm text-slate-300 mt-2">
-                            To protect corporate brand quality, backdrop.online enforces qualification thresholds: <strong>Minimum 5,000+ Followers</strong> or <strong>25,000+ Monthly Views/Footfall</strong>.
+                            To protect corporate brand quality, backdrop.online requires <strong>5,000+ followers</strong> or <strong>25,000+ monthly views, page views, or event footfall</strong>.
                         </p>
                     </div>
 
@@ -191,7 +195,7 @@
                     <form onsubmit="checkQualification(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                         <div>
                             <label class="block text-slate-300 font-bold mb-1">Your Role / Channel</label>
-                            <select id="qual-type" class="w-full px-3 py-2.5 bg-slate-800 text-white rounded-xl border border-slate-700 focus:outline-none focus:border-pink-500">
+                            <select id="qual-type" onchange="updateQualificationBranch()" class="w-full px-3 py-2.5 bg-slate-800 text-white rounded-xl border border-slate-700 focus:outline-none focus:border-pink-500">
                                 <option value="creator">Social Influencer / Creator</option>
                                 <option value="event">Physical Event Host (Backdrop)</option>
                                 <option value="publisher">Website / Blog Publisher</option>
@@ -211,7 +215,12 @@
                         </div>
 
                         <div>
-                            <label class="block text-slate-300 font-bold mb-1">Followers / Monthly Views</label>
+                            <label class="block text-slate-300 font-bold mb-1">Audience measure</label>
+                            <select id="qual-metric" onchange="updateQualificationMetric()" class="w-full px-3 py-2.5 bg-slate-800 text-white rounded-xl border border-slate-700 focus:outline-none focus:border-pink-500"></select>
+                        </div>
+
+                        <div>
+                            <label id="qual-count-label" class="block text-slate-300 font-bold mb-1">Followers</label>
                             <input type="number" id="qual-count" placeholder="e.g. 15000" required class="w-full px-3 py-2.5 bg-slate-800 text-white rounded-xl border border-slate-700 focus:outline-none focus:border-pink-500 font-mono">
                         </div>
 
@@ -675,160 +684,182 @@
         </div>
     </div>
 
-    <!-- MODAL 2: CORPORATE ADVERTISER CAMPAIGN BRIEF FORM -->
-    <div id="advertiser-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <!-- MODAL 2: SHARED PARTICIPATION FORM -->
+    <div id="participation-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative border border-rose-100 max-h-[90vh] overflow-y-auto">
-            <button onclick="closeAdvertiserModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
-            <span class="text-xs font-mono font-bold text-brand-600 uppercase bg-rose-100 px-2.5 py-0.5 rounded-full">Corporate Advertiser Brief</span>
-            <h3 class="text-2xl font-extrabold text-slate-900 mt-2">Launch Advertising Campaign</h3>
-            <p class="text-xs text-slate-500 mt-1">Short 1-minute form to connect with top backdrops, creators, websites, and Google Ads content.</p>
+            <button onclick="closeParticipationModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
+            <span class="text-xs font-mono font-bold text-brand-600 uppercase bg-rose-100 px-2.5 py-0.5 rounded-full">One form, tailored to you</span>
+            <h3 class="text-2xl font-extrabold text-slate-900 mt-2">How would you like to work with us?</h3>
+            <p class="text-xs text-slate-500 mt-1">Tell us who you are. We’ll ask only the campaign or advertising-space questions that apply.</p>
 
-            <form onsubmit="handleAdvertiserSubmit(event)" class="mt-5 space-y-3.5 text-xs">
+            <form onsubmit="handleParticipationSubmit(event)" class="mt-5 space-y-3.5 text-xs">
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Company / Corporate Name</label>
-                    <input type="text" id="adv-company" required placeholder="e.g. Equity Bank / Kenya Airways" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    <label for="participant-role" class="block font-bold text-slate-700 mb-1">I want to…</label>
+                    <select id="participant-role" onchange="updateParticipationBranch()" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                        <option value="advertiser">Advertise my business or campaign</option>
+                        <option value="creator">Offer creator or publisher inventory</option>
+                        <option value="host">Offer inventory as an event, media, or advertising company</option>
+                    </select>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">Target Media Channel</label>
-                        <select id="adv-channel" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                            <option value="Physical Event Backdrops">🏛️ Physical Event Backdrops</option>
-                            <option value="YouTube Creator Sponsorship">📹 YouTube Creator Integration</option>
-                            <option value="TikTok & IG Reels">🎵 TikTok & IG Reels</option>
-                            <option value="Website Banners & Google Ads">🌐 Web Banner & Google Ads</option>
-                            <option value="Sponsored Blog Articles">✍️ Sponsored Blog Articles</option>
-                            <option value="Omnichannel Bundle (All)">🔥 Omnichannel Bundle (All)</option>
-                        </select>
+                        <label for="participant-name" class="block font-bold text-slate-700 mb-1">Your name</label>
+                        <input type="text" id="participant-name" required autocomplete="name" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
                     </div>
-
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">Target Country / Region</label>
-                        <select id="adv-region" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                            <option value="Kenya">Kenya</option>
-                            <option value="East Africa">East Africa (Regional)</option>
-                            <option value="Pan-Africa">Pan-Africa</option>
-                            <option value="Global">Global</option>
-                        </select>
+                        <label for="participant-email" class="block font-bold text-slate-700 mb-1">Work email</label>
+                        <input type="email" id="participant-email" required autocomplete="email" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
                     </div>
                 </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Estimated Budget Range</label>
-                        <select id="adv-budget" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                            <option value="KSh 50k - KSh 150k">KSh 50,000 - KSh 150,000</option>
-                            <option value="KSh 150k - KSh 500k">KSh 150,000 - KSh 500,000</option>
-                            <option value="KSh 500k - KSh 2M">KSh 500,000 - KSh 2,000,000</option>
-                            <option value="KSh 2M+ Corporate">KSh 2,000,000+ Corporate</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Industry Field / Niche</label>
-                        <input type="text" id="adv-niche" required placeholder="e.g. Fintech / Telco / FMCG" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                    </div>
-                </div>
-
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Work Email / Direct Phone</label>
-                    <input type="text" id="adv-contact" required placeholder="marketing@company.com / +254..." class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    <label for="participant-organization" class="block font-bold text-slate-700 mb-1">Business, brand, or channel owner</label>
+                    <input type="text" id="participant-organization" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
                 </div>
 
-                <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-brand-600 via-red-600 to-pink-600 text-white font-bold text-sm rounded-xl shadow-lg transition">
-                    Submit Campaign Brief to Agent
+                <div id="advertiser-branch" class="space-y-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="campaign-channel" class="block font-bold text-slate-700 mb-1">What would you like to advertise on?</label>
+                            <select id="campaign-channel" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                                <option value="backdrop">Physical event backdrops</option>
+                                <option value="youtube">YouTube creators</option>
+                                <option value="tiktok">TikTok creators</option>
+                                <option value="ig_fb">Instagram / Facebook</option>
+                                <option value="web_blog">Websites / blogs</option>
+                                <option value="omnichannel">Omnichannel campaign</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="campaign-region" class="block font-bold text-slate-700 mb-1">Target region</label>
+                            <select id="campaign-region" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                                <option>Kenya</option><option>East Africa</option><option>Pan-Africa</option><option>Global</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="campaign-budget" class="block font-bold text-slate-700 mb-1">Estimated budget</label>
+                            <select id="campaign-budget" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                                <option>KSh 50,000 - KSh 150,000</option><option>KSh 150,000 - KSh 500,000</option><option>KSh 500,000 - KSh 2,000,000</option><option>KSh 2,000,000+</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="campaign-niche" class="block font-bold text-slate-700 mb-1">Industry / niche</label>
+                            <input type="text" id="campaign-niche" required placeholder="e.g. Fintech, telco, FMCG" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="campaign-brief" class="block font-bold text-slate-700 mb-1">What are you promoting?</label>
+                        <textarea id="campaign-brief" required rows="3" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600"></textarea>
+                    </div>
+                </div>
+
+                <div id="provider-branch" class="hidden space-y-3.5">
+                    <div>
+                        <label for="inventory-channel" class="block font-bold text-slate-700 mb-1">What advertising space do you offer?</label>
+                        <select id="inventory-channel" onchange="updateInventoryChannel()" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                            <option value="backdrop">Physical event backdrop / venue</option>
+                            <option value="youtube">YouTube channel</option>
+                            <option value="tiktok">TikTok account</option>
+                            <option value="ig_fb">Instagram / Facebook page</option>
+                            <option value="web_blog">Website / blog</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="inventory-name" class="block font-bold text-slate-700 mb-1">Listing / channel name</label>
+                            <input type="text" id="inventory-name" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                        </div>
+                        <div>
+                            <label for="inventory-metric" class="block font-bold text-slate-700 mb-1">Audience measure</label>
+                            <select id="inventory-metric" onchange="updateInventoryThreshold()" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 mb-2"></select>
+                            <label id="inventory-reach-label" for="inventory-reach" class="block font-bold text-slate-700 mb-1">Audience size</label>
+                            <input type="number" id="inventory-reach" required min="5000" step="1" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 font-mono">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="inventory-region" class="block font-bold text-slate-700 mb-1">Primary region</label>
+                            <select id="inventory-region" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                                <option>Kenya</option><option>Uganda</option><option>Tanzania</option><option>Nigeria</option><option>South Africa</option><option>Global</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="inventory-niche" class="block font-bold text-slate-700 mb-1">Content field / niche</label>
+                            <input type="text" id="inventory-niche" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="inventory-url" class="block font-bold text-slate-700 mb-1">Channel URL or event-space link</label>
+                        <input type="url" id="inventory-url" placeholder="https://" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    </div>
+                    <p id="inventory-threshold" class="text-[11px] text-slate-500">Channels need at least 5,000 followers or monthly views.</p>
+                </div>
+
+                <button id="participation-submit" type="submit" class="w-full py-3.5 bg-gradient-to-r from-brand-600 via-red-600 to-pink-600 text-white font-bold text-sm rounded-xl shadow-lg transition">
+                    Submit
                 </button>
             </form>
         </div>
     </div>
 
-    <!-- MODAL 3: CREATOR / INVENTORY OWNER ONBOARDING MODAL -->
-    <div id="creator-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative border border-rose-100 max-h-[90vh] overflow-y-auto">
-            <button onclick="closeCreatorModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
-            <span class="text-xs font-mono font-bold text-pink-700 uppercase bg-pink-100 px-2.5 py-0.5 rounded-full">Creator & Host Qualification Form</span>
-            <h3 class="text-2xl font-extrabold text-slate-900 mt-2">List Your Event or Channel</h3>
-            <p class="text-xs text-slate-500 mt-1">Must meet limits: 5,000+ followers or 25,000+ monthly views/footfall.</p>
-
-            <form onsubmit="handleCreatorSubmit(event)" class="mt-5 space-y-3.5 text-xs">
+    <section id="account-dashboard" class="hidden bg-white border-b border-rose-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Channel or Event Name</label>
-                    <input type="text" id="cr-name" required placeholder="e.g. TechBytes YT Channel or East Africa Business Summit" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    <span id="account-role-label" class="text-xs font-mono font-bold uppercase text-brand-600"></span>
+                    <h2 id="account-title" class="text-2xl font-extrabold text-slate-900"></h2>
                 </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Platform Category</label>
-                        <select id="cr-platform" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                            <option value="Physical Event Backdrop">🏛️ Physical Event Backdrop Space</option>
-                            <option value="YouTube Channel">📹 YouTube Channel</option>
-                            <option value="TikTok Account">🎵 TikTok Account</option>
-                            <option value="Instagram / Facebook Page">📸 Instagram / Facebook Page</option>
-                            <option value="Website / Blog Site">🌐 Website / Blog</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Followers or Monthly Views</label>
-                        <input type="number" id="cr-count" required placeholder="Must be > 5,000" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 font-mono">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Primary Country</label>
-                        <select id="cr-country" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                            <option value="Kenya">Kenya</option>
-                            <option value="Uganda">Uganda</option>
-                            <option value="Tanzania">Tanzania</option>
-                            <option value="Nigeria">Nigeria</option>
-                            <option value="South Africa">South Africa</option>
-                            <option value="Global">Global / International</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Content Field / Niche</label>
-                        <input type="text" id="cr-niche" required placeholder="e.g. Technology, Lifestyle, Corporate" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Channel URL or Event Backdrop Photo Link</label>
-                    <input type="text" id="cr-link" placeholder="https://youtube.com/@yourchannel or drive link" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
-                </div>
-
-                <button type="submit" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl shadow-lg transition">
-                    Submit Inventory for Review
-                </button>
-            </form>
+                <button onclick="handleLogout()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700">Log out</button>
+            </div>
+            <div id="account-dashboard-content" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
         </div>
-    </div>
+    </section>
 
-    <!-- MODAL 4: LOGIN / SIGNUP DRAWER -->
+    <!-- MODAL 4: ROLE-AWARE LOGIN / SIGNUP -->
     <div id="login-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl relative border border-rose-100">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl relative border border-rose-100 max-h-[90vh] overflow-y-auto">
             <button onclick="closeLoginModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
             
             <div class="text-center mb-5">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-pink-500 text-white font-mono font-bold text-base flex items-center justify-center mx-auto mb-2">b.</div>
-                <h3 class="text-xl font-bold text-slate-900">Sign In to backdrop.online</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Access your corporate bids or creator earnings</p>
+                <h3 id="auth-title" class="text-xl font-bold text-slate-900">Sign in to backdrop.online</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Choose your account type to open the right workspace.</p>
             </div>
 
             <form onsubmit="handleLoginSubmit(event)" class="space-y-3.5 text-xs">
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Email Address</label>
-                    <input type="email" id="login-email" required placeholder="user@domain.com" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    <label class="block font-bold text-slate-700 mb-1">Full name</label>
+                    <input type="text" id="login-name" required autocomplete="name" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Password</label>
-                    <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                    <label class="block font-bold text-slate-700 mb-1">I am a…</label>
+                    <select id="login-role" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                        <option value="corporate">Advertiser / brand</option>
+                        <option value="creator">Creator / influencer / publisher</option>
+                        <option value="host">Event, media, or advertising-space company</option>
+                    </select>
                 </div>
-                <button type="submit" class="w-full py-3 bg-gradient-to-r from-brand-600 to-pink-600 text-white font-bold text-xs rounded-xl shadow-md">
-                    Log In to Dashboard
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Email Address</label>
+                    <input type="email" id="login-email" required autocomplete="email" placeholder="user@domain.com" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                </div>
+                <div id="password-field">
+                    <label class="block font-bold text-slate-700 mb-1">Password</label>
+                    <input type="password" id="login-password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600">
+                </div>
+                <button id="auth-submit" type="submit" class="w-full py-3 bg-gradient-to-r from-brand-600 to-pink-600 text-white font-bold text-xs rounded-xl shadow-md">
+                    Sign in
                 </button>
+                <button id="auth-mode-toggle" type="button" onclick="toggleAuthMode()" class="w-full py-2 text-xs font-bold text-brand-700">New here? Create an account</button>
             </form>
+            <div class="relative my-4 text-center text-[11px] text-slate-400"><span class="bg-white px-2">or continue with</span><hr class="absolute left-0 right-0 top-1/2 -z-10 border-slate-200"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="startSocialLogin('google')" class="py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-700">Google</button>
+                <button onclick="startSocialLogin('facebook')" class="py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-700">Facebook</button>
+                <button disabled title="TikTok OAuth must be configured through an identity provider before it can be enabled." class="col-span-2 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-400 cursor-not-allowed">TikTok (provider setup required)</button>
+            </div>
         </div>
     </div>
 
@@ -897,17 +928,54 @@
         }
 
         async function syncAuth() {
-            if (!backdropClient) return;
+            if (!backdropClient) {
+                updateAccountUI();
+                return;
+            }
             const { data: { user } } = await backdropClient.auth.getUser();
             currentUser = user;
             if (user) {
-                const { data } = await backdropClient
+                const pending = sessionStorage.getItem('backdrop.pendingRole');
+                const { data, error } = await backdropClient
                     .from('profiles')
                     .select('*')
                     .eq('id', user.id)
                     .maybeSingle();
-                currentProfile = data;
+                if (error) throw error;
+
+                if (pending) {
+                    const selection = JSON.parse(pending);
+                    const { error: saveError } = await backdropClient.from('profiles').upsert({
+                        id: user.id,
+                        role: selection.role,
+                        display_name: selection.name
+                    });
+                    if (saveError) throw saveError;
+                    sessionStorage.removeItem('backdrop.pendingRole');
+                } else if (!data) {
+                    const metadataRole = user.user_metadata?.role;
+                    const role = ['corporate', 'creator', 'host'].includes(metadataRole)
+                        ? metadataRole
+                        : 'corporate';
+                    const { error: createError } = await backdropClient.from('profiles').upsert({
+                        id: user.id,
+                        role,
+                        display_name: user.user_metadata?.display_name || user.user_metadata?.full_name || user.email
+                    });
+                    if (createError) throw createError;
+                }
+
+                const { data: profile, error: profileError } = await backdropClient
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', user.id)
+                    .single();
+                if (profileError) throw profileError;
+                currentProfile = profile;
+            } else {
+                currentProfile = null;
             }
+            updateAccountUI();
         }
 
         function escapeHtml(value) {
@@ -917,6 +985,73 @@
                 .replaceAll('>', '&gt;')
                 .replaceAll('"', '&quot;')
                 .replaceAll("'", '&#039;');
+        }
+
+        function updateAccountUI() {
+            const signedIn = Boolean(currentUser && currentProfile);
+            document.getElementById('header-login-action').classList.toggle('hidden', signedIn);
+            document.getElementById('header-dashboard-action').classList.toggle('hidden', !signedIn);
+            if (signedIn) {
+                document.getElementById('account-title').textContent =
+                    `Welcome, ${currentProfile.display_name || currentUser.email}`;
+                document.getElementById('account-role-label').textContent =
+                    currentProfile.role === 'corporate' ? 'Advertiser workspace'
+                        : currentProfile.role === 'host' ? 'Event & inventory workspace'
+                            : 'Creator & publisher workspace';
+                renderAccountDashboard().catch((error) => showToast(error.message, 'error'));
+            } else {
+                document.getElementById('account-dashboard').classList.add('hidden');
+            }
+        }
+
+        async function renderAccountDashboard() {
+            const dashboard = document.getElementById('account-dashboard-content');
+            let rows = [];
+            if (currentProfile.role === 'corporate') {
+                const { data, error } = await backdropClient
+                    .from('campaign_briefs')
+                    .select('company_name,target_channel,region,budget_range,status,created_at')
+                    .eq('advertiser_id', currentUser.id)
+                    .order('created_at', { ascending: false });
+                if (error) throw error;
+                rows = (data || []).map((item) => ({
+                    title: item.company_name,
+                    detail: `${item.target_channel} · ${item.region} · ${item.budget_range}`,
+                    status: item.status
+                }));
+            } else {
+                const { data, error } = await backdropClient
+                    .from('listings')
+                    .select('title,channel,niche,region,reach,status')
+                    .eq('owner_id', currentUser.id)
+                    .order('created_at', { ascending: false });
+                if (error) throw error;
+                rows = (data || []).map((item) => ({
+                    title: item.title,
+                    detail: `${item.channel} · ${item.niche || 'General'} · ${Number(item.reach).toLocaleString()} reach · ${item.region || 'Global'}`,
+                    status: item.status
+                }));
+            }
+            dashboard.innerHTML = rows.length
+                ? rows.map((item) => `<article class="p-4 rounded-2xl border border-rose-100 bg-rose-50/50"><h3 class="font-bold text-slate-900">${escapeHtml(item.title)}</h3><p class="mt-1 text-xs text-slate-600">${escapeHtml(item.detail)}</p><span class="mt-2 inline-block text-[11px] font-bold uppercase text-brand-700">${escapeHtml(item.status)}</span></article>`).join('')
+                : `<p class="text-sm text-slate-600">${currentProfile.role === 'corporate' ? 'Your campaign briefs will appear here.' : 'Your advertising-space listings will appear here.'}</p>`;
+        }
+
+        function openAccountDashboard() {
+            document.getElementById('account-dashboard').classList.remove('hidden');
+            document.getElementById('account-dashboard').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function handleLogout() {
+            const { error } = await backdropClient.auth.signOut();
+            if (error) {
+                showToast(error.message, 'error');
+                return;
+            }
+            currentUser = null;
+            currentProfile = null;
+            updateAccountUI();
+            showToast('You have been logged out.', 'success');
         }
 
         async function loadLiveInventory() {
@@ -1019,8 +1154,10 @@
             e.preventDefault();
             const count = parseInt(document.getElementById('qual-count').value, 10);
             const type = document.getElementById('qual-type').value;
+            const metric = document.getElementById('qual-metric').value;
             const platform = document.getElementById('qual-platform').value;
             const country = document.getElementById('qual-country').value;
+            const minimum = metric === 'followers' ? 5000 : 25000;
 
             const resBox = document.getElementById('qual-result');
             const statusBadge = document.getElementById('qual-status-badge');
@@ -1029,21 +1166,49 @@
 
             resBox.classList.remove('hidden');
 
-            if (count >= 5000) {
+            if (count >= minimum) {
                 statusBadge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500 text-white";
                 statusBadge.innerText = "✓ QUALIFIED TO LIST";
                 
                 let rateEstimate = Math.round(count * 0.15);
                 if (rateEstimate < 20000) rateEstimate = 25000;
 
-                statusMsg.innerHTML = `Congratulations! Your <strong>${platform}</strong> channel/space in <strong>${country}</strong> meets our quality threshold. Estimated placement value: <strong>KSh ${rateEstimate.toLocaleString()} per campaign</strong>.`;
+                statusMsg.innerHTML = `Congratulations! Your <strong>${platform}</strong> ${metric.replaceAll('_', ' ')} in <strong>${country}</strong> meets the ${minimum.toLocaleString()} threshold. Estimated placement value: <strong>KSh ${rateEstimate.toLocaleString()} per campaign</strong>.`;
                 ctaBox.innerHTML = `<button onclick="openCreatorModal()" class="px-5 py-2 bg-white text-slate-900 text-xs font-bold rounded-xl shadow-md">Complete Qualification Registration &rarr;</button>`;
             } else {
                 statusBadge.className = "inline-block px-3 py-1 rounded-full text-xs font-bold font-mono bg-amber-500 text-white";
                 statusBadge.innerText = "⚠️ BELOW MINIMUM THRESHOLD";
-                statusMsg.innerHTML = `backdrop.online requires a minimum of <strong>5,000 followers</strong> or <strong>25,000 monthly views</strong> to maintain corporate advertiser standards. (Current: ${count.toLocaleString()}).`;
+                statusMsg.innerHTML = `Your selected ${metric.replaceAll('_', ' ')} needs to reach <strong>${minimum.toLocaleString()}</strong> to qualify. (Current: ${count.toLocaleString()}).`;
                 ctaBox.innerHTML = `<button onclick="openChatWithPrompt('I need help growing my channel views to qualify for backdrop.online')" class="px-4 py-2 bg-pink-500 text-white text-xs font-bold rounded-xl">Ask Agent for Growth Requirements</button>`;
             }
+        }
+
+        function updateQualificationBranch() {
+            const type = document.getElementById('qual-type').value;
+            const platformOptions = {
+                creator: [['YouTube', 'YouTube'], ['TikTok', 'TikTok'], ['Instagram', 'Instagram'], ['Facebook', 'Facebook']],
+                event: [['Backdrop', 'Physical Backdrop Wall']],
+                publisher: [['Blog', 'Website / Blog Article']]
+            };
+            const metricOptions = {
+                creator: [['followers', 'Followers'], ['monthly_views', 'Monthly views']],
+                event: [['footfall', 'Monthly event footfall']],
+                publisher: [['monthly_views', 'Monthly page views']]
+            };
+            const platform = document.getElementById('qual-platform');
+            const metric = document.getElementById('qual-metric');
+            platform.replaceChildren(...platformOptions[type].map(([value, label]) => new Option(label, value)));
+            metric.replaceChildren(...metricOptions[type].map(([value, label]) => new Option(label, value)));
+            updateQualificationMetric();
+        }
+
+        function updateQualificationMetric() {
+            const metric = document.getElementById('qual-metric').value;
+            const minimum = metric === 'followers' ? 5000 : 25000;
+            document.getElementById('qual-count-label').textContent =
+                document.getElementById('qual-metric').selectedOptions[0].textContent;
+            document.getElementById('qual-count').min = String(minimum);
+            document.getElementById('qual-count').placeholder = `Minimum ${minimum.toLocaleString()}`;
         }
 
         // --- 3. Marketplace Filtering ---
@@ -1079,18 +1244,116 @@
         }
         function closeBidModal() { document.getElementById('bid-modal').classList.add('hidden'); }
 
-        function openAdvertiserModal() { document.getElementById('advertiser-modal').classList.remove('hidden'); }
+        function openParticipationModal(role) {
+            document.getElementById('participant-role').value = role;
+            updateParticipationBranch();
+            document.getElementById('participation-modal').classList.remove('hidden');
+        }
+        function openAdvertiserModal() { openParticipationModal('advertiser'); }
         function openAdvertiserModalWithPreselect(slotName) {
             openAdvertiserModal();
+            const channel = slotName.includes('YouTube') ? 'youtube'
+                : slotName.includes('TikTok') ? 'tiktok'
+                : slotName.includes('IG/FB') ? 'ig_fb'
+                : slotName.includes('Web') ? 'web_blog'
+                : 'backdrop';
+            document.getElementById('campaign-channel').value = channel;
             showToast(`Pre-selected: ${slotName}`, 'info');
         }
-        function closeAdvertiserModal() { document.getElementById('advertiser-modal').classList.add('hidden'); }
+        function openCreatorModal() { openParticipationModal('creator'); }
+        function closeParticipationModal() { document.getElementById('participation-modal').classList.add('hidden'); }
+        function updateParticipationBranch() {
+            const role = document.getElementById('participant-role').value;
+            const isAdvertiser = role === 'advertiser';
+            document.getElementById('advertiser-branch').classList.toggle('hidden', !isAdvertiser);
+            document.getElementById('provider-branch').classList.toggle('hidden', isAdvertiser);
+            document.querySelectorAll('#advertiser-branch input, #advertiser-branch select, #advertiser-branch textarea')
+                .forEach((field) => { field.disabled = !isAdvertiser; });
+            document.querySelectorAll('#provider-branch input, #provider-branch select, #provider-branch textarea')
+                .forEach((field) => { field.disabled = isAdvertiser; });
+            document.getElementById('participation-submit').textContent = isAdvertiser
+                ? 'Submit Campaign Brief'
+                : 'Submit Advertising Space';
+            if (!isAdvertiser) {
+                const channels = {
+                    creator: [['youtube', 'YouTube channel'], ['tiktok', 'TikTok account'], ['ig_fb', 'Instagram / Facebook page'], ['web_blog', 'Website / blog']],
+                    host: [
+                        ['backdrop', 'Physical event backdrop / venue'],
+                        ['youtube', 'YouTube inventory'],
+                        ['tiktok', 'TikTok inventory'],
+                        ['ig_fb', 'Instagram / Facebook inventory'],
+                        ['web_blog', 'Website / blog inventory']
+                    ]
+                }[role];
+                const channelSelect = document.getElementById('inventory-channel');
+                channelSelect.replaceChildren(...channels.map(([value, label]) => new Option(label, value)));
+                updateInventoryChannel();
+            }
+        }
+        function updateInventoryChannel() {
+            const channel = document.getElementById('inventory-channel').value;
+            const options = channel === 'backdrop'
+                ? [['footfall', 'Monthly event footfall']]
+                : channel === 'web_blog'
+                    ? [['monthly_page_views', 'Monthly page views']]
+                    : [['followers', 'Followers'], ['monthly_views', 'Monthly views']];
+            document.getElementById('inventory-metric').replaceChildren(
+                ...options.map(([value, label]) => new Option(label, value))
+            );
+            updateInventoryThreshold();
+        }
+        function updateInventoryThreshold() {
+            const metric = document.getElementById('inventory-metric').value;
+            const minimum = metric === 'followers' ? 5000 : 25000;
+            document.getElementById('inventory-reach').min = String(minimum);
+            document.getElementById('inventory-reach-label').textContent =
+                document.getElementById('inventory-metric').selectedOptions[0].textContent;
+            document.getElementById('inventory-threshold').textContent =
+                `Minimum qualification: ${minimum.toLocaleString()} ${metric.replaceAll('_', ' ')}.`;
+        }
 
-        function openCreatorModal() { document.getElementById('creator-modal').classList.remove('hidden'); }
-        function closeCreatorModal() { document.getElementById('creator-modal').classList.add('hidden'); }
+        let authMode = 'signin';
 
-        function openLoginModal() { document.getElementById('login-modal').classList.remove('hidden'); }
+        function openLoginModal(role = 'corporate') {
+            setAuthMode('signin');
+            document.getElementById('login-role').value = role;
+            document.getElementById('login-modal').classList.remove('hidden');
+        }
         function closeLoginModal() { document.getElementById('login-modal').classList.add('hidden'); }
+        function setAuthMode(mode) {
+            authMode = mode;
+            const isSignup = mode === 'signup';
+            document.getElementById('auth-title').textContent = isSignup ? 'Create your account' : 'Sign in to backdrop.online';
+            document.getElementById('auth-submit').textContent = isSignup ? 'Create account' : 'Sign in';
+            document.getElementById('auth-mode-toggle').textContent = isSignup
+                ? 'Already have an account? Sign in'
+                : 'New here? Create an account';
+            document.getElementById('login-password').autocomplete = isSignup ? 'new-password' : 'current-password';
+        }
+        function toggleAuthMode() { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); }
+
+        async function startSocialLogin(provider) {
+            if (!backdropClient) {
+                showToast('Social sign-in is unavailable until Supabase is configured.', 'error');
+                return;
+            }
+            const name = document.getElementById('login-name').value.trim();
+            const role = document.getElementById('login-role').value;
+            if (!name) {
+                showToast('Enter your name before continuing with social sign-in.', 'error');
+                document.getElementById('login-name').focus();
+                return;
+            }
+            sessionStorage.setItem('backdrop.pendingRole', JSON.stringify({ name, role }));
+            const { error } = await backdropClient.auth.signInWithOAuth({
+                provider,
+                options: { redirectTo: window.location.origin }
+            });
+            if (error) {
+                sessionStorage.removeItem('backdrop.pendingRole');
+                showToast(error.message, 'error');
+            }
+        }
 
         // --- 5. Form Submissions ---
         function handleBidSubmit(e) {
@@ -1103,7 +1366,11 @@
             if (backdropClient) {
                 if (!currentUser) {
                     showToast('Log in before placing a live bid.', 'error');
-                    openLoginModal();
+                    openLoginModal('corporate');
+                    return;
+                }
+                if (currentProfile?.role !== 'corporate') {
+                    showToast('Only advertiser accounts can place bids.', 'error');
                     return;
                 }
                 backdropClient
@@ -1132,104 +1399,175 @@
             showToast(`🎉 Bid of KSh ${amount.toLocaleString()} placed for ${bidder}!`, 'success');
         }
 
-        function handleAdvertiserSubmit(e) {
+        async function handleParticipationSubmit(e) {
             e.preventDefault();
-            const company = document.getElementById('adv-company').value;
-            if (backdropClient && currentUser) {
-                backdropClient
-                    .from('profiles')
-                    .upsert({ id: currentUser.id, role: 'corporate', handle: company })
-                    .then(({ error }) => {
-                        if (error) showToast(error.message, 'error');
-                    });
+            if (!backdropClient) {
+                showToast('Submissions are unavailable until Supabase is configured.', 'error');
+                return;
             }
-            closeAdvertiserModal();
-            showToast(`🚀 Brief received for ${company}! A backdrop agent will reach out in < 2 hrs.`, 'success');
-        }
-
-        function handleCreatorSubmit(e) {
-            e.preventDefault();
-            const count = parseInt(document.getElementById('cr-count').value, 10);
-            const name = document.getElementById('cr-name').value;
-            const platform = document.getElementById('cr-platform').value;
-            const region = document.getElementById('cr-country').value;
-            const niche = document.getElementById('cr-niche').value;
-            const link = document.getElementById('cr-link').value;
-
-            if (count < 5000) {
-                showToast(`Qualification Warning: Followers/views must be at least 5,000.`, 'error');
+            const role = document.getElementById('participant-role').value;
+            const expectedRole = role === 'advertiser' ? 'corporate' : role;
+            if (!currentUser) {
+                showToast('Log in or create an account before submitting the form.', 'error');
+                openLoginModal(expectedRole);
                 return;
             }
 
-            if (backdropClient) {
-                if (!currentUser) {
-                    showToast('Log in before submitting inventory.', 'error');
-                    openLoginModal();
-                    return;
-                }
+            const contactName = document.getElementById('participant-name').value.trim();
+            const contactEmail = document.getElementById('participant-email').value.trim();
+            const organization = document.getElementById('participant-organization').value.trim();
+            if (currentProfile.role !== expectedRole) {
+                showToast(`This form is for ${role === 'advertiser' ? 'advertisers' : role === 'host' ? 'event hosts' : 'creators and publishers'}. Sign in with the matching account role.`, 'error');
+                return;
+            }
+            const profile = {
+                id: currentUser.id,
+                role: currentProfile.role,
+                organization,
+                handle: organization
+            };
 
-                const channelMap = {
-                    'Physical Event Backdrop': 'backdrop',
-                    'YouTube Channel': 'youtube',
-                    'TikTok Account': 'tiktok',
-                    'Instagram / Facebook Page': 'ig_fb',
-                    'Website / Blog Site': 'web_blog'
-                };
-
-                Promise.all([
-                    backdropClient.from('profiles').upsert({
-                        id: currentUser.id,
-                        role: platform === 'Physical Event Backdrop' ? 'host' : 'creator',
-                        platform,
-                        handle: link || name,
-                        followers_or_views: count,
+            try {
+                if (role === 'advertiser') {
+                    const { error: profileError } = await backdropClient.from('profiles').upsert(profile);
+                    if (profileError) throw profileError;
+                    const { error } = await backdropClient.from('campaign_briefs').insert({
+                        advertiser_id: currentUser.id,
+                        company_name: organization,
+                        contact_name: contactName,
+                        contact_email: contactEmail,
+                        target_channel: document.getElementById('campaign-channel').value,
+                        region: document.getElementById('campaign-region').value,
+                        budget_range: document.getElementById('campaign-budget').value,
+                        niche: document.getElementById('campaign-niche').value.trim(),
+                        brief_text: document.getElementById('campaign-brief').value.trim()
+                    });
+                    if (error) throw error;
+                    closeParticipationModal();
+                    showToast(`Campaign brief submitted for ${organization}.`, 'success');
+                } else {
+                    const channel = document.getElementById('inventory-channel').value;
+                    const reachMetric = document.getElementById('inventory-metric').value;
+                    const reach = Number(document.getElementById('inventory-reach').value);
+                    const minimum = reachMetric === 'followers' ? 5000 : 25000;
+                    if (reach < minimum) {
+                        showToast(`This advertising space needs at least ${minimum.toLocaleString()} monthly reach.`, 'error');
+                        return;
+                    }
+                    const name = document.getElementById('inventory-name').value.trim();
+                    const region = document.getElementById('inventory-region').value;
+                    const niche = document.getElementById('inventory-niche').value.trim();
+                    const url = document.getElementById('inventory-url').value.trim();
+                    const { error: profileError } = await backdropClient.from('profiles').upsert({
+                        ...profile,
+                        platform: channel,
+                        handle: url || name,
+                        reach_metric: reachMetric,
+                        followers_or_views: reach,
                         region
-                    }),
-                    backdropClient.from('listings').insert({
+                    });
+                    if (profileError) throw profileError;
+                    const { error: contactError } = await backdropClient.from('provider_contacts').upsert({
                         owner_id: currentUser.id,
-                        channel: channelMap[platform],
+                        contact_name: contactName,
+                        email: contactEmail,
+                        organization
+                    });
+                    if (contactError) throw contactError;
+                    const { error } = await backdropClient.from('listings').insert({
+                        owner_id: currentUser.id,
+                        channel,
                         title: name,
                         niche,
                         region,
-                        reach: count,
-                        reserve_price_ksh: Math.max(25000, Math.round(count * 0.15)),
+                        reach_metric: reachMetric,
+                        reach,
+                        destination_url: url || null,
+                        reserve_price_ksh: Math.max(25000, Math.round(reach * 0.15)),
                         status: 'open'
-                    })
-                ]).then(([profileResult, listingResult]) => {
-                    if (profileResult.error || listingResult.error) {
-                        showToast(profileResult.error?.message || listingResult.error?.message, 'error');
-                        return;
-                    }
-                    closeCreatorModal();
-                    showToast(`Application submitted for ${name}! Verification pending.`, 'success');
+                    });
+                    if (error) throw error;
+                    closeParticipationModal();
+                    showToast(`Advertising space submitted for review: ${name}.`, 'success');
                     loadLiveInventory();
-                });
+                }
+            } catch (error) {
+                showToast(error.message || 'The form could not be submitted.', 'error');
                 return;
             }
-
-            closeCreatorModal();
-            showToast(`Application submitted for ${name}! Verification pending.`, 'success');
         }
 
         async function handleLoginSubmit(e) {
             e.preventDefault();
+            if (!backdropClient) {
+                showToast('Sign-in is unavailable until Supabase is configured.', 'error');
+                return;
+            }
+            const name = document.getElementById('login-name').value.trim();
+            const role = document.getElementById('login-role').value;
             const email = document.getElementById('login-email').value;
             const password = document.getElementById('login-password').value;
 
-            if (backdropClient) {
-                let result = await backdropClient.auth.signInWithPassword({ email, password });
-                if (result.error?.message?.toLowerCase().includes('invalid login')) {
-                    result = await backdropClient.auth.signUp({ email, password });
-                }
-                if (result.error) {
-                    showToast(result.error.message, 'error');
-                    return;
-                }
-                await syncAuth();
+            const result = authMode === 'signup'
+                ? await backdropClient.auth.signUp({
+                    email,
+                    password,
+                    options: { data: { display_name: name, role } }
+                })
+                : await backdropClient.auth.signInWithPassword({ email, password });
+            if (result.error) {
+                showToast(result.error.message, 'error');
+                return;
             }
 
+            if (authMode === 'signup' && !result.data.session) {
+                showToast('Check your email to confirm your account, then sign in.', 'info');
+                setAuthMode('signin');
+                return;
+            }
+
+            await syncAuth();
+            if (!currentUser) {
+                showToast('Sign-in did not complete. Try again.', 'error');
+                return;
+            }
+            if (currentProfile.role !== role) {
+                const { error: signOutError } = await backdropClient.auth.signOut();
+                if (signOutError) {
+                    showToast(signOutError.message, 'error');
+                    return;
+                }
+                currentUser = null;
+                currentProfile = null;
+                updateAccountUI();
+                showToast('That account has a different role. Select the role assigned to this account.', 'error');
+                return;
+            }
+            const savedName = String(currentProfile.display_name || '').trim().toLocaleLowerCase();
+            if (authMode === 'signin' && savedName && savedName !== name.toLocaleLowerCase()) {
+                const { error: signOutError } = await backdropClient.auth.signOut();
+                if (signOutError) {
+                    showToast(signOutError.message, 'error');
+                    return;
+                }
+                currentUser = null;
+                currentProfile = null;
+                updateAccountUI();
+                showToast('The name does not match this account. Use the name saved on the profile.', 'error');
+                return;
+            }
+            if (!savedName) {
+                const { error: nameError } = await backdropClient.from('profiles')
+                    .update({ display_name: name }).eq('id', currentUser.id);
+                if (nameError) {
+                    showToast(nameError.message, 'error');
+                    return;
+                }
+                currentProfile.display_name = name;
+                updateAccountUI();
+            }
             closeLoginModal();
-            showToast(`Successfully logged in to backdrop.online portal.`, 'success');
+            showToast(`Welcome, ${name}. Your ${role} workspace is ready.`, 'success');
         }
 
         // --- 6. Floating Chat Concierge ---
@@ -1289,7 +1627,11 @@
             }, 3200);
         }
 
-        syncAuth().then(loadLiveInventory);
+        updateQualificationBranch();
+        backdropClient?.auth.onAuthStateChange(() => {
+            setTimeout(() => syncAuth().catch((error) => showToast(error.message, 'error')), 0);
+        });
+        syncAuth().then(loadLiveInventory).catch((error) => showToast(error.message, 'error'));
     </script>
 </body>
 </html>
